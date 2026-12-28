@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import app.drift.core.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import java.io.File
 import java.util.Properties
 import kotlin.math.max
@@ -49,10 +50,10 @@ class Store(private val app: App) {
             File(tmp, "still.jpg").outputStream().use { photo.compress(Bitmap.CompressFormat.JPEG, 92, it) }
             val k = minOf(1f, 900f / max(scene.w, scene.h)); val pw = max(1, (scene.w * k).toInt()); val ph = max(1, (scene.h * k).toInt())
             scene.layers.forEachIndexed { i, l -> small(scene, l, pw, ph).let { b -> File(tmp, "p$i.webp").outputStream().use { o -> @Suppress("DEPRECATION") b.compress(Bitmap.CompressFormat.WEBP, 88, o) }; b.recycle() } }
-            val info = SceneInfo(System.currentTimeMillis().toString(36), name, System.currentTimeMillis(), Adjust(), scene.flat, scene.photoW / scene.photoH.toFloat(),
+            val info = SceneInfo(System.currentTimeMillis().toString(36), name, System.currentTimeMillis(), Framing.suggest(scene, app.screenAspect), scene.flat, scene.photoW / scene.photoH.toFloat(),
                 scene.layers.map { l -> l.depth.v.sorted()[l.depth.v.size / 2] }, scene.focus, scene.maxShift)
             write(tmp, info); check(tmp.renameTo(dir(info.id))) { "rename" }
-            state.value = listOf(info) + state.value; return info.id
+            state.update { listOf(info) + it }; return info.id
         } finally { tmp.deleteRecursively() }
     }
 
@@ -66,17 +67,17 @@ class Store(private val app: App) {
     }
 
     fun update(id: String, change: (SceneInfo) -> SceneInfo) {
-        val n = change(info(id) ?: return); write(dir(id), n); state.value = state.value.map { if (it.id == id) n else it }; app.screens.sceneChanged(id)
+        val n = change(info(id) ?: return); write(dir(id), n); state.update { l -> l.map { if (it.id == id) n else it } }; app.screens.sceneChanged(id)
     }
 
     fun duplicate(id: String) {
         val s = info(id) ?: return; val now = System.currentTimeMillis(); val n = s.copy(id = now.toString(36), created = now); val tmp = File(root, "tmp$now")
-        if (dir(id).copyRecursively(tmp)) { write(tmp, n); if (tmp.renameTo(dir(n.id))) state.value = listOf(n) + state.value } else tmp.deleteRecursively()
+        if (dir(id).copyRecursively(tmp)) { write(tmp, n); if (tmp.renameTo(dir(n.id))) state.update { listOf(n) + it } } else tmp.deleteRecursively()
     }
 
     /** A scene that is still on a screen only leaves the library. Its files go once no screen shows it. */
     fun remove(id: String) {
-        state.value = state.value.filter { it.id != id }; app.screens.dropFromShuffle(id)
+        state.update { l -> l.filter { it.id != id } }; app.screens.dropFromShuffle(id)
         if (app.screens.uses(id)) File(dir(id), "removed").createNewFile() else dir(id).deleteRecursively()
     }
     fun clean() { root.listFiles()?.forEach { if (File(it, "removed").exists() && !app.screens.uses(it.name)) it.deleteRecursively() } }

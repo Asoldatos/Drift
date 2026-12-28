@@ -100,6 +100,20 @@ object Framing {
         return View(a.panX * (pw - hw), a.panY * (ph - hh), hw, hh)
     }
 
+    /** Where a new scene starts on a screen of this shape: with the subject in the middle, if there is one. */
+    fun suggest(s: Scene, aspect: Float): Adjust {
+        if (s.flat || s.layers.size < 2) return Adjust()
+        val d = s.depthMap; val back = Ops.percentile(d.v, .1f); val top = Ops.percentile(d.v, .98f); val cut = back + (top - back) * .6f
+        val col = FloatArray(d.w); val row = FloatArray(d.h); var sum = 0f
+        for (y in 0 until d.h) for (x in 0 until d.w) if (d[x, y] > cut) { col[x] += 1f; row[y] += 1f; sum += 1f }
+        if (sum < d.v.size * .02f || sum > d.v.size * .6f) return Adjust()
+        // Half of the subject lies on either side of this point.
+        fun middle(a: FloatArray): Float { var t = 0f; for (i in a.indices) { t += a[i]; if (t >= sum / 2) return (i + .5f) / a.size }; return .5f }
+        val v = view(s, Adjust(), (aspect * 1000).toInt(), 1000); val pw = s.photoW / s.short / 2; val ph = s.photoH / s.short / 2
+        fun pan(at: Float, half: Float, room: Float) = if (room < half * .02f) 0f else (at * half / room).coerceIn(-1f, 1f)
+        return Adjust(panX = pan(middle(col) * 2 - 1, pw, pw - v.hw), panY = pan(1 - middle(row) * 2, ph, ph - v.hh))
+    }
+
     fun focus(s: Scene, a: Adjust) = focus2(a, s.focus)
     fun focus2(a: Adjust, own: Float) = if (a.focus >= 0) a.focus else own
 

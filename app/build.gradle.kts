@@ -11,6 +11,8 @@ android {
     defaultConfig {
         applicationId = "app.drift.photo"; minSdk = 29; targetSdk = 36; versionCode = 1; versionName = "1.0"
         ndk { abiFilters += (project.findProperty("abis") as String? ?: "arm64-v8a,armeabi-v7a").split(",") }
+        // Only for slow emulators: -PdepthArea=20000 gives the depth model a tiny picture. Never ship that.
+        buildConfigField("int", "DEPTH_AREA", (project.findProperty("depthArea") ?: "490000").toString())
     }
     androidResources { noCompress += "onnx"; localeFilters += listOf("en", "el") }
     signingConfigs { if (signing.isNotEmpty()) create("release") {

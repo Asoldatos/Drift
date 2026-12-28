@@ -114,12 +114,12 @@ fun Viewer(s: SceneInfo, fresh: Boolean, onBack: () -> Unit, onWallpaper: (Strin
             }
         }
         AnimatedVisibility(note, Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) { Text(stringResource(R.string.flat_note), Modifier.safeDrawingPadding().padding(top = 84.dp, start = 24.dp, end = 24.dp).clip(RoundedCornerShape(20.dp)).background(Ink.panel).padding(18.dp, 12.dp), style = MaterialTheme.typography.bodyMedium) }
-        AnimatedVisibility(editing, Modifier.align(Alignment.BottomCenter), enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) { Panel(adjust, { adjust = it }) { editing = false } }
+        AnimatedVisibility(editing, Modifier.align(Alignment.BottomCenter), enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) { Panel(adjust, scene?.let { Framing.suggest(it, app.screenAspect) } ?: Adjust(), { adjust = it }) { editing = false } }
     }
 }
 
 @Composable
-private fun Panel(a: Adjust, set: (Adjust) -> Unit, done: () -> Unit) {
+private fun Panel(a: Adjust, start: Adjust, set: (Adjust) -> Unit, done: () -> Unit) {
     val tap = rememberTap()
     Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Ink.panel).pointerInput(Unit) { detectTapGestures { } }
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).heightIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(24.dp, 18.dp)) {
@@ -135,6 +135,6 @@ private fun Panel(a: Adjust, set: (Adjust) -> Unit, done: () -> Unit) {
         flip(R.string.three_d, null, a.threeD) { set(a.copy(threeD = it)) }
         flip(R.string.auto_drift, R.string.auto_drift_note, a.autoDrift) { set(a.copy(autoDrift = it)) }
         flip(R.string.depth_clock, R.string.depth_clock_note, a.clock) { set(a.copy(clock = it)) }
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(12.dp)) { Pill(stringResource(R.string.reset), Modifier.weight(1f), filled = false) { set(Adjust()) }; Pill(stringResource(R.string.done), Modifier.weight(1f), onClick = done) }
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(12.dp)) { Pill(stringResource(R.string.reset), Modifier.weight(1f), filled = false) { set(start) }; Pill(stringResource(R.string.done), Modifier.weight(1f), onClick = done) }
     }
 }

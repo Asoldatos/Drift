@@ -15,6 +15,9 @@ class App : Application() {
 
     /** The system's "remove animations" setting. Stops everything that moves by itself; tilting still works, since that follows the hand. */
     val animationsOff get() = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+
+    /** Width over height of the screen held upright. */
+    val screenAspect get() = resources.displayMetrics.let { minOf(it.widthPixels, it.heightPixels) / maxOf(it.widthPixels, it.heightPixels).toFloat() }
 }
 
 val Context.drift get() = applicationContext as App

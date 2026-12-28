@@ -45,7 +45,7 @@ class Creator(private val app: App) {
                 val pic = Picture(photo.width, photo.height); photo.getPixels(pic.px, 0, photo.width, 0, 0, photo.width, photo.height)
                 val threads = Runtime.getRuntime().availableProcessors().let { if (it >= 8) 4 else max(1, it - 1) }
                 MiGan(model("migan.onnx"), threads).use { fill ->
-                    val scene = SceneBuilder(DepthAnythingV2(model("dav2s_int8.onnx"), threads), fill) { Log.i("Drift", it) }.build(pic) { s, p -> say(Making.Working(photo, s, max(.04f, p))) }
+                    val scene = SceneBuilder(DepthAnythingV2(model("dav2s_int8.onnx"), threads, BuildConfig.DEPTH_AREA), fill) { Log.i("Drift", it) }.build(pic) { s, p -> say(Making.Working(photo, s, max(.04f, p))) }
                     if (me != run) return@launch
                     val id = app.store.add(scene, photo, ""); val ms = (System.nanoTime() - t) / 1_000_000; Log.i("Drift", "created in $ms ms")
                     say(Making.Done(id, scene.flat, ms))

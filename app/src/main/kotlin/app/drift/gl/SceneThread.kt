@@ -50,7 +50,7 @@ class SceneThread(context: Context, private val rotation: () -> Int, private val
     private var dragX = 0f; private var dragY = 0f; private var dragging = false
     private var driftStart = 0L; private var revealAt = 0L; private var shownX = 9f; private var shownY = 9f; private var speed = 0f
     private var clock: Bitmap? = null; private var clockOn = false; private var clockAlpha = 0f; private var clockDirty = false
-    private var saver = false
+    private var saver = false; private var hiddenAt = 0L
 
     private val listener = object : SensorEventListener {
         private val q = FloatArray(4)
@@ -127,8 +127,12 @@ class SceneThread(context: Context, private val rotation: () -> Int, private val
         val x = (b.width - bw) / 2; val y = (b.height - bh) / 2; c.drawBitmap(b, Rect(x, y, x + bw, y + bh), Rect(0, 0, c.width, c.height), Paint(Paint.FILTER_BITMAP_FLAG))
     }
 
-    private fun start() { saver = saveBattery && power.isPowerSaveMode; lastFrame = 0; if (egl != null) load(); dirty = true; sense(); schedule() }
-    private fun stop() { listen(false); Choreographer.getInstance().removeFrameCallback(frame); posted = false }
+    private fun start() {
+        // Picked up again after a while: however the phone is held now is the new resting position.
+        if (hiddenAt != 0L && System.nanoTime() - hiddenAt > 4_000_000_000L) { tracker.reset(); shownX = 0f; shownY = 0f }
+        hiddenAt = 0L; saver = saveBattery && power.isPowerSaveMode; lastFrame = 0; if (egl != null) load(); dirty = true; sense(); schedule()
+    }
+    private fun stop() { if (hiddenAt == 0L) hiddenAt = System.nanoTime(); listen(false); Choreographer.getInstance().removeFrameCallback(frame); posted = false }
 
     private fun auto() = (adjust.autoDrift || sensor == null) && !app.animationsOff
     private fun moving() = visible && surface != null && renderer != null && adjust.threeD && !saver
@@ -184,7 +188,7 @@ class SceneThread(context: Context, private val rotation: () -> Int, private val
         clockDirty = false; val b = clock ?: return; val s = r.scene ?: return
         val v = Framing.view(s, adjust, w, ht); val buf = ByteBuffer.allocateDirect(b.byteCount); b.copyPixelsToBuffer(buf); buf.rewind()
         val portrait = ht > w; val f = Framing.focus(s, adjust); val back = s.layers[0]
-        r.setOverlay(b.width, b.height, buf, v.cx, v.cy + v.hh * (if (portrait) .44f else .3f), 2 * v.hw * (if (portrait) .78f else .36f), (f - .3f).coerceIn(back.minDepth, back.maxDepth))
+        r.setOverlay(b.width, b.height, buf, v.cx, v.cy + v.hh * (if (portrait) .54f else .3f), 2 * v.hw * (if (portrait) .78f else .36f), (f - .3f).coerceIn(back.minDepth, back.maxDepth))
     }
 
     companion object { private const val TAG = "Drift"; val hasGyro = { c: Context -> c.getSystemService(SensorManager::class.java)?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR) != null } }

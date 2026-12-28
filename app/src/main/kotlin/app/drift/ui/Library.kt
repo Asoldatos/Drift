@@ -13,6 +13,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -67,10 +69,12 @@ fun Library(onPick: () -> Unit, onOpen: (String) -> Unit, onMenu: (SceneInfo) ->
 fun Create(m: Making, onCancel: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Ink.black)) {
         if (m is Making.Working) {
-            val p by animateFloatAsState(m.progress, tween(if (LocalContext.current.drift.animationsOff) 0 else 1400), label = "p")
+            // Finding the depth is one long step without news from the model, so the light creeps ahead by itself meanwhile.
+            val deep = m.stage == Stage.DEPTH && m.photo != null; val calm = LocalContext.current.drift.animationsOff
+            val p by animateFloatAsState(if (deep) .33f else m.progress, tween(if (deep) 7000 else if (calm) 0 else 1200, easing = if (deep) LinearOutSlowInEasing else FastOutSlowInEasing), label = "p")
             m.photo?.let { b -> val img = remember(b) { b.asImageBitmap() }
-                Image(img, null, Modifier.fillMaxSize().drawWithContent { drawContent(); val y = size.height * (1 - p); val soft = size.height * .28f
-                    drawRect(Color(0xA60B0B0D), size = Size(size.width, (y - soft).coerceAtLeast(0f))); drawRect(Brush.verticalGradient(listOf(Color(0xA60B0B0D), Color.Transparent), y - soft, y), Offset(0f, (y - soft).coerceAtLeast(0f)), Size(size.width, y - (y - soft).coerceAtLeast(0f)))
+                Image(img, null, Modifier.fillMaxSize().drawWithContent { drawContent(); val y = 1 - p; val dark = Color(0xA60B0B0D)
+                    drawRect(Brush.verticalGradient(0f to dark, (y - .28f).coerceIn(0f, 1f) to dark, y.coerceIn(.001f, 1f) to dark.copy(alpha = 0f), 1f to Color.Transparent))
                     drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)), size.height * .7f, size.height)) }, contentScale = ContentScale.Crop) }
             Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(28.dp).widthIn(max = 520.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 AnimatedContent(m.stage, label = "stage") { Text(stringResource(when (it) { Stage.DEPTH -> R.string.stage_depth; Stage.EDGES -> R.string.stage_edges; Stage.FILL -> R.string.stage_fill; Stage.LAYERS -> R.string.stage_layers }), style = MaterialTheme.typography.headlineSmall) }

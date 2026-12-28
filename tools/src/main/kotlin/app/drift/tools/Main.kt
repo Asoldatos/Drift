@@ -36,6 +36,20 @@ private fun over(l: Layer, bg: Int = 0xFF00FF) = Picture(l.w, l.h, IntArray(l.w 
     (255 shl 24) or (clamp255(c(0) + (bg shr 16 and 255) * t / 255) shl 16) or (clamp255(c(1) + (bg shr 8 and 255) * t / 255) shl 8) or clamp255(c(2) + (bg and 255) * t / 255)
 })
 
+/** Writes the folder the app keeps for a scene, so a slow emulator can be tested without running the models there. */
+private fun phone(s: Scene, photo: Picture, file: File, dir: File) {
+    dir.mkdirs(); file.copyTo(File(dir, "scene"), true); write(image(photo), File(dir, "still.jpg")); val k = min(1f, 900f / max(s.w, s.h)); val w = (s.w * k).toInt(); val h = (s.h * k).toInt()
+    s.layers.forEachIndexed { i, l ->
+        val full = BufferedImage(s.w, s.h, BufferedImage.TYPE_INT_ARGB_PRE); val px = (full.raster.dataBuffer as java.awt.image.DataBufferInt).data
+        for (y in 0 until l.h) for (x in 0 until l.w) { val q = (y * l.w + x) * 4; fun c(o: Int) = l.rgba.get(q + o).toInt() and 255
+            px[(y + l.y) * s.w + x + l.x] = c(3) shl 24 or (c(0) shl 16) or (c(1) shl 8) or c(2) }
+        val o = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB); val g = o.createGraphics(); g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR); g.drawImage(full, 0, 0, w, h, null)
+        ImageIO.write(o, "png", File(dir, "p$i.webp")) // Android looks at the content, not at the name
+    }
+    val p = Framing.suggest(s, .46f).toProperties(); p["name"] = ""; p["created"] = "${System.currentTimeMillis()}"; p["flat"] = "${s.flat}"; p["aspect"] = "${s.photoW / s.photoH.toFloat()}"
+    p["depths"] = s.layers.joinToString(",") { l -> "${l.depth.v.sorted()[l.depth.v.size / 2]}" }; p["focusDepth"] = "${s.focus}"; p["shift"] = "${s.maxShift}"; File(dir, "meta").writer().use { p.store(it, null) }
+}
+
 /** usage: tools <models dir> <out dir> <photo>...   Renders each scene at the centre and the four extremes. */
 fun main(args: Array<String>) {
     val models = File(args[0]); val out = File(args[1]).apply { mkdirs() }
@@ -47,6 +61,7 @@ fun main(args: Array<String>) {
         val file = File(out, "$name.scene"); SceneFile.save(made, file); val t2 = System.nanoTime(); var s = SceneFile.load(file); val t3 = System.nanoTime()
         println("   build ${(t1 - t0) / 1000000} ms, save ${(t2 - t1) / 1000000} ms, load ${(t3 - t2) / 1000000} ms, ${file.length() / 1024} KB, focus ${s.focus}")
         System.getenv("SHIFT")?.toFloat()?.let { q -> s = Scene(s.w, s.h, s.pad, s.layers, s.focus, q, s.flat, s.average, s.depthMap) } // try a stronger effect
+        if (System.getenv("PHONE") != null) phone(s, photo, file, File(out, "phone/$name"))
         r.load(s)
         // Whole photo at its own size: the centre must match the original.
         gl.target(photo.w, photo.h); val a = Adjust(); r.draw(a, 0f, 0f, photo.w, photo.h); val c = gl.read()
@@ -56,7 +71,8 @@ fun main(args: Array<String>) {
         val views = linkedMapOf("centre" to (0f to 0f), "left" to (-1f to 0f), "right" to (1f to 0f), "top" to (0f to 1f), "bottom" to (0f to -1f))
         val pics = views.map { (n, e) -> r.draw(a, e.first, e.second, photo.w, photo.h); val p = image(gl.read()); write(p, File(out, "${name}_$n.jpg")); p }
         // The same on a phone-shaped screen, as the wallpaper would show it.
-        gl.target(720, 1594); for ((n, e) in mapOf("pc" to (0f to 0f), "pl" to (-1f to -1f), "pr" to (1f to 1f))) { r.draw(a, e.first, e.second, 720, 1594); write(image(gl.read()), File(out, "${name}_$n.jpg")) }
+        val b = Framing.suggest(s, 720 / 1594f); println("   phone framing ${b.panX} ${b.panY}")
+        gl.target(720, 1594); for ((n, e) in mapOf("pc" to (0f to 0f), "pl" to (-1f to -1f), "pr" to (1f to 1f))) { r.draw(b, e.first, e.second, 720, 1594); write(image(gl.read()), File(out, "${name}_$n.jpg")) }
         write(image(over(s.layers.last())), File(out, "${name}_front.jpg"))
         val back = s.layers[0]; write(image(over(back)), File(out, "${name}_back.jpg"))
         val dm = s.depthMap; write(image(Picture(dm.w, dm.h, IntArray(dm.w * dm.h) { val g = (dm.v[it] * 255).toInt(); (255 shl 24) or g * 0x10101 })), File(out, "${name}_depth.png"))

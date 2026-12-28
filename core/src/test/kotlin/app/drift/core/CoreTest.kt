@@ -156,4 +156,11 @@ class CoreTest {
             assertTrue(s.layers.isNotEmpty()); if (minOf(w, h) < 24) assertTrue(s.flat)
         }
     }
+    @Test fun `new scenes are framed on the subject`() {
+        val w = 90; val h = 60; val near = Plane(w, h, FloatArray(w * h) { val x = it % w; val y = it / w; if (x in 60..80 && y in 15..55) 1f else .1f })
+        val s = SceneBuilder({ RawDepth(near, DepthKind.INVERSE) }, smoothFill).build(Picture(900, 600, IntArray(900 * 600) { Ops.pack(255f, 90f, (it % 900) / 4f, 90f) }))
+        val a = Framing.suggest(s, .46f); val v = Framing.view(s, a, 460, 1000)
+        assertEquals(.78f, Framing.toPhoto(s, v, .5f, .5f)[0], .05f); assertEquals(0f, a.panY)
+        assertEquals(Adjust(), Framing.suggest(s, 1.5f)) // nothing is cropped, so nothing to choose
+    }
 }
