@@ -52,7 +52,7 @@ class SceneBuilder(private val depthModel: DepthModel, private val inpainter: In
             depth.v[y * lw + x] = norm.sample(px * norm.w - .5f, py * norm.h - .5f)
         } }
         val flat = short < TOO_SMALL || isFlat(raw)
-        val canvas = extend(photo, pad)
+        val canvas = extend(photo, pad, norm)
         lap("border")
         onStage(Stage.FILL, .5f)
 
@@ -223,12 +223,34 @@ class SceneBuilder(private val depthModel: DepthModel, private val inpainter: In
     }
 
     /** Continues the photo a little past its borders. */
-    private fun extend(p: Picture, pad: Int): Picture {
-        val w = p.w + 2 * pad; val h = p.h + 2 * pad; val o = Picture(w, h)
-        fun mirror(i: Int, n: Int): Int { val k = if (i < 0) -i - 1 else if (i >= n) 2 * n - 1 - i else i; return k.coerceIn(0, n - 1) }
-        rows(h) { y -> val sy = mirror(y - pad, p.h) * p.w
-            for (x in 0 until w) o.px[y * w + x] = p.px[sy + mirror(x - pad, p.w)] or (255 shl 24) }
+    private fun extend(p: Picture, pad: Int, norm: Plane): Picture {
+        val w = p.w + 2 * pad; val h = p.h + 2 * pad; val wide = Picture(w, p.h); val o = Picture(w, h)
+        fun near(x: Int, y: Int) = norm.sample((x + .5f) / p.w * norm.w - .5f, (y + .5f) / p.h * norm.h - .5f)
+        val left = room(p.h, pad, p.w) { l, t -> near(t, l) }; val right = room(p.h, pad, p.w) { l, t -> near(p.w - 1 - t, l) }
+        rows(p.h) { y -> for (x in 0 until w) { val i = x - pad
+            val sx = if (i < 0) fold(-i - 1, left[y]) else if (i >= p.w) p.w - 1 - fold(i - p.w, right[y]) else i
+            wide.px[y * w + x] = p.px[y * p.w + sx] or (255 shl 24) } }
+        fun col(x: Int) = (x - pad).coerceIn(0, p.w - 1)
+        val top = room(w, pad, p.h) { l, t -> near(col(l), t) }; val bottom = room(w, pad, p.h) { l, t -> near(col(l), p.h - 1 - t) }
+        rows(h) { y -> val i = y - pad; for (x in 0 until w) {
+            val sy = if (i < 0) fold(-i - 1, top[x]) else if (i >= p.h) p.h - 1 - fold(i - p.h, bottom[x]) else i
+            o.px[y * w + x] = wide.px[sy * w + x] } }
         return o
+    }
+
+    /** Goes back and forth between 0 and [n] - 1. */
+    private fun fold(t: Int, n: Int): Int { val k = t % (2 * n); return if (k < n) k else 2 * n - 1 - k }
+
+    /**
+     * How far each line may be mirrored at the photo's edge: only until something nearer or farther begins. Otherwise a
+     * head just below the top edge would show up a second time above it.
+     */
+    private fun room(lines: Int, pad: Int, size: Int, depth: (Int, Int) -> Float): IntArray {
+        val most = min(max(pad, 1), size); val r = Plane(lines, 1)
+        rows(lines) { l -> val d = depth(l, 0); var t = 1; while (t < most && abs(depth(l, t) - d) < .1f) t++
+            r.v[l] = if (t >= most) most.toFloat() else (t * .8f) }
+        val s = max(1, pad / 6); val m = Ops.box(Ops.minFilter(r, 2 * s), s)
+        return IntArray(lines) { m.v[it].toInt().coerceIn(1, size) }
     }
 
     private fun crop(px: IntArray, w: Int, h: Int, depth: Plane): Layer {
