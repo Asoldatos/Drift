@@ -14,3 +14,25 @@
 - Sheets are stored as premultiplied `photo - (1 - a) * background`, so stacking them returns the photo exactly. `least()` gives soft hair edges for free.
 - The photo is peeled from the front, up to 3 sheets. The cut is a smooth surface through the middle of every depth step, so continuous ground never shows a seam.
 - Scene file: own lossless format with CRC per strip; written to a temp file and renamed.
+- The paint behind a subject may only use colours typical of the visible background nearby (average and spread, not extremes).
+- The 6% border around the photo is mirrored, but only as far as the depth stays the same, so a head near the edge does not appear twice.
+- New scenes start framed on the subject (`Framing.suggest`), because a wide photo on a tall phone would otherwise cut it.
+- A picture is flat (one sheet, tiny movement) when the raw depth range is under .76 or its short side is under 24 px.
+- "Remove animations" stops everything that moves by itself. Tilt still works because it follows the hand.
+- ONNX Runtime's manifest asks for internet access. Ours removes it. Keep it that way: the About screen promises it.
+- No home screen widget: Android widgets can't play smooth motion without constant updates, which costs battery.
+
+## Wallpaper
+- Android only lets the person confirm a live wallpaper. We store the chosen scene as `Screens.pending`, open the system preview, and the new engine claims it in `onCreate` (not every system calls `onApplyWallpaper`). If Android keeps the old engine, `MainActivity` hands the scene over after 6 s.
+- Once Drift runs on a screen, scenes are swapped directly without the system preview.
+- A deleted scene that is still on a screen only leaves the library; its files go when no screen uses it.
+
+## Building
+- `./gradlew :core:test :app:assembleRelease`. Release signing needs `signing.properties` and `drift.keystore` (not in git). Without that same key, phones refuse updates over an installed copy.
+- `-Pabis=x86_64` for an emulator. `-PdepthArea=20000` gives the depth model a tiny picture so a software-only emulator can finish. Never ship that.
+- Emulator without KVM: `ANDROID_I_WANT_MY_TCG=yes emulator -accel off -gpu swangle`, then as root before the framework starts: `setprop ro.hw_timeout_multiplier 20` and `setprop debug.hwui.drawing_enabled 1`. Tilt: `adb emu sensor set gyroscope-uncalibrated 0:0.35:0:0:0:0`.
+- `PHONE=1` makes the desktop tool also write ready scene folders to `debug-out/phone/`, to push into the app's `files/scenes`.
+
+## Known problems
+- Never measured on a real phone: frame rate, battery use, creation time, tilt feel, lock screen on Nothing OS.
+- Very loose hair can leave faint ghosts at the far end of the tilt. Busy group photos are held to a small movement so nothing stretches.

@@ -7,3 +7,4 @@ local.properties
 /debug-out/
 /photos
 signing.properties
+/dist/
