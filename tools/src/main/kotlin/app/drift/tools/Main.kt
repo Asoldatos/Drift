@@ -1,0 +1,69 @@
+package app.drift.tools
+
+import app.drift.core.*
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import javax.imageio.IIOImage
+import javax.imageio.ImageIO
+import javax.imageio.ImageWriteParam
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+private const val MAX = 2048
+
+fun read(f: File): Picture {
+    val i = ImageIO.read(f); val b = BufferedImage(i.width, i.height, BufferedImage.TYPE_INT_RGB); b.createGraphics().drawImage(i, 0, 0, null)
+    val p = Picture(i.width, i.height, b.getRGB(0, 0, i.width, i.height, null, 0, i.width)); val k = MAX / max(p.w, p.h).toFloat()
+    return if (k >= 1) p else Ops.resize(p, (p.w * k).roundToInt(), (p.h * k).roundToInt())
+}
+fun image(p: Picture) = BufferedImage(p.w, p.h, BufferedImage.TYPE_INT_RGB).also { it.setRGB(0, 0, p.w, p.h, p.px, 0, p.w) }
+fun write(b: BufferedImage, f: File) {
+    if (f.extension == "png") { ImageIO.write(b, "png", f); return }
+    val w = ImageIO.getImageWritersByFormatName("jpg").next(); val q = w.defaultWriteParam; q.compressionMode = ImageWriteParam.MODE_EXPLICIT; q.compressionQuality = .93f
+    f.delete(); ImageIO.createImageOutputStream(f).use { w.output = it; w.write(null, IIOImage(b, null, null), q) }; w.dispose()
+}
+private fun direct(f: File): ByteBuffer { val b = f.readBytes(); return ByteBuffer.allocateDirect(b.size).order(ByteOrder.nativeOrder()).apply { put(b); rewind() } }
+
+/** Shows a premultiplied layer over magenta, to judge its outline. */
+private fun over(l: Layer, bg: Int = 0xFF00FF) = Picture(l.w, l.h, IntArray(l.w * l.h) { i ->
+    fun c(k: Int) = l.rgba.get(i * 4 + k).toInt() and 255
+    val t = 255 - c(3)
+    (255 shl 24) or (clamp255(c(0) + (bg shr 16 and 255) * t / 255) shl 16) or (clamp255(c(1) + (bg shr 8 and 255) * t / 255) shl 8) or clamp255(c(2) + (bg and 255) * t / 255)
+})
+
+/** usage: tools <models dir> <out dir> <photo>...   Renders each scene at the centre and the four extremes. */
+fun main(args: Array<String>) {
+    val models = File(args[0]); val out = File(args[1]).apply { mkdirs() }
+    val gl = DesktopGl(); val r = Renderer(gl); r.init()
+    val depth = DepthAnythingV2(direct(File(models, "dav2s_int8.onnx")), 4); val fill = MiGan(direct(File(models, "migan.onnx")), 4)
+    for (path in args.drop(2)) {
+        val f = File(path); val name = f.nameWithoutExtension; val photo = read(f); println("== $name ${photo.w}x${photo.h}")
+        val t0 = System.nanoTime(); val made = SceneBuilder(depth, fill) { println("   $it") }.build(photo); val t1 = System.nanoTime()
+        val file = File(out, "$name.scene"); SceneFile.save(made, file); val t2 = System.nanoTime(); var s = SceneFile.load(file); val t3 = System.nanoTime()
+        println("   build ${(t1 - t0) / 1000000} ms, save ${(t2 - t1) / 1000000} ms, load ${(t3 - t2) / 1000000} ms, ${file.length() / 1024} KB, focus ${s.focus}")
+        System.getenv("SHIFT")?.toFloat()?.let { q -> s = Scene(s.w, s.h, s.pad, s.layers, s.focus, q, s.flat, s.average, s.depthMap) } // try a stronger effect
+        r.load(s)
+        // Whole photo at its own size: the centre must match the original.
+        gl.target(photo.w, photo.h); val a = Adjust(); r.draw(a, 0f, 0f, photo.w, photo.h); val c = gl.read()
+        var worst = 0; var sum = 0L; var bad = 0
+        for (i in c.px.indices) { var m = 0; for (sh in intArrayOf(16, 8, 0)) { val q = abs((c.px[i] shr sh and 255) - (photo.px[i] shr sh and 255)); sum += q; m = max(m, q) }; worst = max(worst, m); if (m > 3) bad++ }
+        println("   centre vs photo: mean ${"%.3f".format(sum / 3.0 / c.px.size)} worst $worst, pixels off by more than 3: $bad")
+        val views = linkedMapOf("centre" to (0f to 0f), "left" to (-1f to 0f), "right" to (1f to 0f), "top" to (0f to 1f), "bottom" to (0f to -1f))
+        val pics = views.map { (n, e) -> r.draw(a, e.first, e.second, photo.w, photo.h); val p = image(gl.read()); write(p, File(out, "${name}_$n.jpg")); p }
+        write(image(over(s.layers.last())), File(out, "${name}_front.jpg"))
+        val back = s.layers[0]; write(image(over(back)), File(out, "${name}_back.jpg"))
+        val dm = s.depthMap; write(image(Picture(dm.w, dm.h, IntArray(dm.w * dm.h) { val g = (dm.v[it] * 255).toInt(); (255 shl 24) or g * 0x10101 })), File(out, "${name}_depth.png"))
+        // One sheet to look at.
+        val h = 640; val w = photo.w * h / photo.h; val sheet = BufferedImage(w * 4, h * 2, BufferedImage.TYPE_INT_RGB); val g = sheet.createGraphics()
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+        val all = pics + listOf(image(over(s.layers.last())), image(over(back)), image(Picture(dm.w, dm.h, IntArray(dm.w * dm.h) { (dm.v[it] * 255).toInt() * 0x10101 })))
+        all.forEachIndexed { i, p -> val small = image(Ops.resize(Picture(p.width, p.height, p.getRGB(0, 0, p.width, p.height, null, 0, p.width)), min(w, p.width * h / p.height), h)); g.drawImage(small, i % 4 * w, i / 4 * h, null) }
+        write(sheet, File(out, "${name}_sheet.jpg"))
+    }
+    fill.close()
+}
