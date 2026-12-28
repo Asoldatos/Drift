@@ -150,4 +150,10 @@ class CoreTest {
         val p = Properties(); p["zoom"] = "-9"; p["strength"] = "NaN"; p["focus"] = "x"; val b = Adjust.from(p); assertEquals(1f, b.zoom); assertEquals(1f, b.strength); assertEquals(-1f, b.focus)
     }
     @Test fun `model input sides are multiples of 14`() { for ((w, h) in listOf(4000 to 3000, 1080 to 2400, 9000 to 1000, 50 to 50)) { val (a, b) = DepthAnythingV2.inputSize(w, h, 490000); assertEquals(0, a % 14); assertEquals(0, b % 14); assertTrue(a * b < 560000) } }
+    @Test fun `tiny and very thin pictures still give a scene`() {
+        for ((w, h) in listOf(1 to 1, 3 to 40, 40 to 3, 24 to 24, 25 to 700)) {
+            val s = SceneBuilder({ RawDepth(nearHigh, DepthKind.INVERSE) }, smoothFill).build(Picture(w, h, IntArray(w * h) { Ops.pack(255f, 90f, 90f, 90f) }))
+            assertTrue(s.layers.isNotEmpty()); if (minOf(w, h) < 24) assertTrue(s.flat)
+        }
+    }
 }

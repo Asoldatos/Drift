@@ -33,6 +33,7 @@ class SceneBuilder(private val depthModel: DepthModel, private val inpainter: In
         const val STEP = .085f        // smallest depth step that gets its own cut
         const val LOW = 900           // long side of the working grid for depth
         const val MAX_LAYERS = 3
+        const val TOO_SMALL = 24      // shorter sides than this carry no usable depth
     }
 
     fun build(photo: Picture, onStage: (Stage, Float) -> Unit = { _, _ -> }): Scene {
@@ -50,7 +51,7 @@ class SceneBuilder(private val depthModel: DepthModel, private val inpainter: In
             val px = ((x + .5f) / lw * w - pad) / photo.w; val py = ((y + .5f) / lh * h - pad) / photo.h
             depth.v[y * lw + x] = norm.sample(px * norm.w - .5f, py * norm.h - .5f)
         } }
-        val flat = isFlat(raw)
+        val flat = short < TOO_SMALL || isFlat(raw)
         val canvas = extend(photo, pad)
         lap("border")
         onStage(Stage.FILL, .5f)
