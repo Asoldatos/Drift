@@ -48,10 +48,15 @@ private fun Main() {
     var export by remember { mutableStateOf<Float?>(null) }; var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val making by app.creator.making.collectAsStateWithLifecycle(); val scenes by app.store.scenes.collectAsStateWithLifecycle()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) app.creator.start(u) }
+    var chosen by rememberSaveable { mutableStateOf(0) }
     val system = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        if (r.resultCode == Activity.RESULT_OK) { app.screens.pending?.let { if (!app.screens.separate || app.screens.shared) app.screens.assign(it, Screens.HOME or Screens.LOCK) }; Toast.makeText(c, R.string.wallpaper_set, Toast.LENGTH_SHORT).show() }
-        // Some phones report "cancelled" even after setting it, so give a new wallpaper a moment to pick up its scene first.
-        else { val was = app.screens.pending; app.scope.launch { kotlinx.coroutines.delay(5000); if (app.screens.pending == was) app.screens.pending = null } } }
+        val ok = r.resultCode == Activity.RESULT_OK; if (ok) Toast.makeText(c, R.string.wallpaper_set, Toast.LENGTH_SHORT).show()
+        // The new wallpaper normally picks up its scene by itself. If Android kept the running one, hand the scene over here.
+        // Some phones report "cancelled" even after setting it, so an unused choice is only dropped after the same wait.
+        val was = app.screens.pending; val flags = chosen
+        app.scope.launch { kotlinx.coroutines.delay(6000); val sc = app.screens; if (was == null || sc.pending != was) return@launch
+            sc.pending = null; if (ok) { val on = listOf(Screens.HOME, Screens.LOCK).filter { sc.active(it) }.sum(); if (on != 0) sc.assign(was, if (flags and on != 0) flags and on else on) } }
+    }
 
     LaunchedEffect(making) { (making as? Making.Done)?.let { open = it.id; fresh = true; about = false; app.creator.reset(); view.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM.takeIf { android.os.Build.VERSION.SDK_INT >= 30 } ?: android.view.HapticFeedbackConstants.LONG_PRESS) } }
 
@@ -75,7 +80,7 @@ private fun Main() {
 
     target?.let { id -> ModalBottomSheet({ target = null }, sheetState = rememberModalBottomSheetState(true), containerColor = Ink.panel.copy(alpha = 1f)) {
         val sc = app.screens
-        fun go(flags: Int) { target = null; if (sc.swap(id, flags)) { Toast.makeText(c, R.string.wallpaper_set, Toast.LENGTH_SHORT).show(); return }; sc.pending = id
+        fun go(flags: Int) { target = null; if (sc.swap(id, flags)) { Toast.makeText(c, R.string.wallpaper_set, Toast.LENGTH_SHORT).show(); return }; sc.pending = id; chosen = flags
             try { system.launch(sc.systemPreview()) } catch (e: Exception) { try { system.launch(Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)) } catch (e: Exception) { Toast.makeText(c, R.string.wallpaper_unavailable, Toast.LENGTH_LONG).show() } } }
         @Composable fun hint(flags: Int, name: Int): String { val direct = listOf(Screens.HOME, Screens.LOCK).filter { flags and it != 0 }.all { sc.active(it) } && !(sc.shared && flags != Screens.HOME or Screens.LOCK)
             return if (direct) stringResource(R.string.changes_now) else if (sc.separate) stringResource(R.string.pick_there, stringResource(name)) else stringResource(R.string.system_asks) }

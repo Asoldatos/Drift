@@ -51,7 +51,8 @@ class DriftWallpaper : WallpaperService() {
         override fun onCreate(holder: SurfaceHolder) {
             super.onCreate(holder); engines += this; setTouchEventsEnabled(false)
             gl = SceneThread(this@DriftWallpaper, { turn() }, saveBattery = true)
-            if (!isPreview) screens.pending?.let { if (Build.VERSION.SDK_INT < 36) { screens.assign(it, flags()); screens.pending = null } }
+            // Android 16 has onApplyWallpaper for this, but not every system preview calls it. A scene still pending belongs to this new engine.
+            if (!isPreview) screens.pending?.let { screens.pending = null; screens.assign(it, flags()) }
             screens.listen(changed); refresh()
             receiver = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = onSystem(i.action) }
             val f = IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT); addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED); addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED) }

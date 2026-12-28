@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -69,6 +70,9 @@ fun Viewer(s: SceneInfo, fresh: Boolean, onBack: () -> Unit, onWallpaper: (Strin
             override fun surfaceRedrawNeeded(h: SurfaceHolder) = gl.redrawNow()
             override fun surfaceDestroyed(h: SurfaceHolder) = gl.surfaceGone()
         }) } }, Modifier.fillMaxSize())
+        // The saved preview covers the moment until the full scene is on screen.
+        if (!fresh) { val rest = remember { mutableStateOf(Offset.Zero) }; val cover by androidx.compose.animation.core.animateFloatAsState(if (scene == null) 1f else 0f, tween(260, 80), label = "cover")
+            if (cover > 0f) ScenePreview(s, rest, Modifier.fillMaxSize().graphicsLayer { alpha = cover }) }
 
         Box(Modifier.fillMaxSize().pointerInput(editing) {
             detectTapGestures(onDoubleTap = { if (!editing) peekZoom = 1f }) { at ->
