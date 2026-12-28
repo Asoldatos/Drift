@@ -49,7 +49,9 @@ private fun Main() {
     val making by app.creator.making.collectAsStateWithLifecycle(); val scenes by app.store.scenes.collectAsStateWithLifecycle()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) app.creator.start(u) }
     val system = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        if (r.resultCode == Activity.RESULT_OK) { app.screens.pending?.let { if (!app.screens.separate || app.screens.shared) app.screens.assign(it, Screens.HOME or Screens.LOCK) }; Toast.makeText(c, R.string.wallpaper_set, Toast.LENGTH_SHORT).show() } }
+        if (r.resultCode == Activity.RESULT_OK) { app.screens.pending?.let { if (!app.screens.separate || app.screens.shared) app.screens.assign(it, Screens.HOME or Screens.LOCK) }; Toast.makeText(c, R.string.wallpaper_set, Toast.LENGTH_SHORT).show() }
+        // Some phones report "cancelled" even after setting it, so give a new wallpaper a moment to pick up its scene first.
+        else { val was = app.screens.pending; app.scope.launch { kotlinx.coroutines.delay(5000); if (app.screens.pending == was) app.screens.pending = null } } }
 
     LaunchedEffect(making) { (making as? Making.Done)?.let { open = it.id; fresh = true; about = false; app.creator.reset(); view.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM.takeIf { android.os.Build.VERSION.SDK_INT >= 30 } ?: android.view.HapticFeedbackConstants.LONG_PRESS) } }
 

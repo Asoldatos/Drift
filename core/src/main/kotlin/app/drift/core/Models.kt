@@ -19,7 +19,7 @@ class DepthAnythingV2(private val model: ByteBuffer, private val threads: Int, p
         val mean = floatArrayOf(.485f, .456f, .406f); val std = floatArrayOf(.229f, .224f, .225f)
         for (c in 0..2) { val sh = 16 - 8 * c; for (p in s.px) buf.put(((p shr sh and 255) / 255f - mean[c]) / std[c]) }
         buf.rewind()
-        val env = OrtEnvironment.getEnvironment()
+        val env = runtime
         options(threads).use { o -> env.createSession(model.also { it.rewind() }, o).use { session ->
             OnnxTensor.createTensor(env, buf, longArrayOf(1, 3, h.toLong(), w.toLong())).use { x ->
                 session.run(mapOf(session.inputNames.first() to x)).use { r ->
@@ -40,7 +40,7 @@ class DepthAnythingV2(private val model: ByteBuffer, private val threads: Int, p
 
 /** MI-GAN, 512 x 512. Mask: 255 keeps, 0 paints. */
 class MiGan(private val model: ByteBuffer, private val threads: Int) : Inpainter, AutoCloseable {
-    private val env = OrtEnvironment.getEnvironment()
+    private val env = runtime
     private val session: OrtSession by lazy { options(threads).use { env.createSession(model.also { m -> m.rewind() }, it) } }
     private var opened = false
 
@@ -61,6 +61,9 @@ class MiGan(private val model: ByteBuffer, private val threads: Int) : Inpainter
 
     override fun close() { if (opened) session.close() }
 }
+
+/** The one shared runtime, with its usage reporting off. */
+private val runtime: OrtEnvironment by lazy { OrtEnvironment.getEnvironment().also { it.setTelemetry(false) } }
 
 private fun options(threads: Int) = OrtSession.SessionOptions().apply {
     setIntraOpNumThreads(max(1, min(threads, 8))); setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)

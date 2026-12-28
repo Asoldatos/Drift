@@ -69,7 +69,7 @@ class SceneThread(context: Context, private val rotation: () -> Int, private val
     fun redrawNow() = blocking { dirty = true; draw() }
     fun surfaceGone() = blocking { egl?.detach(); surface = null; stop() }
     fun visible(v: Boolean) { h.post { if (v != visible) { visible = v; if (v) start() else stop() } } }
-    fun scene(sceneId: String?, a: Adjust) { h.post { adjust = a; if (sceneId != id) { id = sceneId; failed = false }; load(); dirty = true; clockDirty = true; sense(); schedule() } }
+    fun scene(sceneId: String?, a: Adjust) { h.post { adjust = a; if (sceneId != id) { id = sceneId; val again = failed; failed = false; if (again && egl == null) lost() }; load(); dirty = true; clockDirty = true; sense(); schedule() } }
     fun adjust(a: Adjust) { h.post { val clockMoved = a.zoom != adjust.zoom || a.panX != adjust.panX || a.panY != adjust.panY; adjust = a; dirty = true; if (clockMoved) clockDirty = true; sense(); schedule() } }
     fun drag(dx: Float, dy: Float) { h.post { dragging = true; dragX = (dragX + dx).coerceIn(-1f, 1f); dragY = (dragY + dy).coerceIn(-1f, 1f); schedule() } }
     fun dragEnd() { h.post { dragging = false; schedule() } }

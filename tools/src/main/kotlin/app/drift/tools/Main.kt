@@ -55,6 +55,8 @@ fun main(args: Array<String>) {
         println("   centre vs photo: mean ${"%.3f".format(sum / 3.0 / c.px.size)} worst $worst, pixels off by more than 3: $bad")
         val views = linkedMapOf("centre" to (0f to 0f), "left" to (-1f to 0f), "right" to (1f to 0f), "top" to (0f to 1f), "bottom" to (0f to -1f))
         val pics = views.map { (n, e) -> r.draw(a, e.first, e.second, photo.w, photo.h); val p = image(gl.read()); write(p, File(out, "${name}_$n.jpg")); p }
+        // The same on a phone-shaped screen, as the wallpaper would show it.
+        gl.target(720, 1594); for ((n, e) in mapOf("pc" to (0f to 0f), "pl" to (-1f to -1f), "pr" to (1f to 1f))) { r.draw(a, e.first, e.second, 720, 1594); write(image(gl.read()), File(out, "${name}_$n.jpg")) }
         write(image(over(s.layers.last())), File(out, "${name}_front.jpg"))
         val back = s.layers[0]; write(image(over(back)), File(out, "${name}_back.jpg"))
         val dm = s.depthMap; write(image(Picture(dm.w, dm.h, IntArray(dm.w * dm.h) { val g = (dm.v[it] * 255).toInt(); (255 shl 24) or g * 0x10101 })), File(out, "${name}_depth.png"))
