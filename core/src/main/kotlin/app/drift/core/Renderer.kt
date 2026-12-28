@@ -35,8 +35,10 @@ class Renderer(private val gl: Gl) {
     private class Sheet(val tex: Int, val mesh: IntArray, val count: Int)
 
     private var program = 0; private var uMat = 0; private var uTint = 0; private var aPos = 0
-    private var scene: Scene? = null; private val sheets = ArrayList<Sheet>()
-    private var overlay: Sheet? = null; private var overlayDepth = 0f
+    var scene: Scene? = null; private set
+    private val sheets = ArrayList<Sheet>()
+    private var overlay: Sheet? = null; /** 0 hides the overlay. */
+    var overlayAlpha = 1f
 
     fun init() {
         program = gl.program(VERTEX, FRAGMENT); uMat = gl.uniform(program, "uMat"); uTint = gl.uniform(program, "uTint"); aPos = gl.attrib(program, "aPos")
@@ -59,7 +61,7 @@ class Renderer(private val gl: Gl) {
         overlay?.let { free(it) }; overlay = null
         val s = scene ?: return; if (rgba == null) return
         val pw = width * s.short; val ph = pw * h / w
-        val flat = Plane(2, 2, FloatArray(4) { depth }); overlayDepth = depth
+        val flat = Plane(2, 2, FloatArray(4) { depth })
         overlay = sheet(s, cx * s.short + s.w / 2f - pw / 2, s.h / 2f - cy * s.short - ph / 2, pw, ph, flat, gl.texture(w, h, rgba))
     }
 
@@ -88,13 +90,17 @@ class Renderer(private val gl: Gl) {
         gl.use(program); gl.matrix(uMat, matrix(v, Framing.focus(s, a), ex * lim[0] * amount, ey * lim[1] * amount)); gl.float4(uTint, dim, dim, dim, 1f)
         for ((k, q) in sheets.withIndex()) {
             gl.bindTexture(q.tex); gl.drawMesh(q.mesh[0], q.count)
-            if (k == 0) overlay?.let { gl.bindTexture(it.tex); gl.drawMesh(it.mesh[0], it.count) }
+            if (k == 0 && overlayAlpha > 0f) overlay?.let {
+                val o = overlayAlpha; gl.float4(uTint, o * dim, o * dim, o * dim, o); gl.bindTexture(it.tex); gl.drawMesh(it.mesh[0], it.count); gl.float4(uTint, dim, dim, dim, 1f)
+            }
         }
     }
 
     fun release() { clearSheets(); if (program != 0) gl.deleteProgram(program); program = 0 }
     /** After the graphics context was lost there is nothing left to delete. */
     fun forget() { sheets.clear(); overlay = null; scene = null; program = 0 }
+    /** Frees the scene but keeps the renderer usable. */
+    fun clear() = clearSheets()
     private fun clearSheets() { sheets.forEach { free(it) }; sheets.clear(); overlay?.let { free(it) }; overlay = null; scene = null }
     private fun free(s: Sheet) { gl.deleteTexture(s.tex); gl.deleteMesh(s.mesh) }
 

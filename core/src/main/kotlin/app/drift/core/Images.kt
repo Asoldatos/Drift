@@ -278,9 +278,11 @@ class GuidedMask(guide: Picture, mask: Plane, r: Int, eps: Float) {
         a = out.map { Ops.box(it, r) }; b = Ops.box(ob, r)
     }
 
-    fun apply(full: Picture): Plane {
+    /** [skip]: coarse cells where the answer is not needed. */
+    fun apply(full: Picture, skip: (Int) -> Boolean = { false }): Plane {
         val o = Plane(full.w, full.h); val kx = b.w.toFloat() / full.w; val ky = b.h.toFloat() / full.h
         rows(full.h) { y -> for (x in 0 until full.w) {
+            if (skip(min(b.h - 1, (y * ky).toInt()) * b.w + min(b.w - 1, (x * kx).toInt()))) continue
             val p = full.px[y * full.w + x]; val fx = (x + .5f) * kx - .5f; val fy = (y + .5f) * ky - .5f
             o.v[y * full.w + x] = (a[0].sample(fx, fy) * (p shr 16 and 255) + a[1].sample(fx, fy) * (p shr 8 and 255) + a[2].sample(fx, fy) * (p and 255)) / 255f + b.sample(fx, fy)
         } }

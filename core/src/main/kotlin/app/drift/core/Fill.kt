@@ -7,6 +7,8 @@ import kotlin.math.roundToInt
 
 /** Paints what was hidden behind the front sheet. Only a band behind the outline is ever seen, so only that is painted. */
 internal class Fill(private val inpainter: Inpainter) {
+    var modelMs = 0L; private set
+
 
     fun paint(img: Picture, low: Picture, isFront: BooleanArray, hole: BooleanArray, near: Plane, outside: Plane, margin: Float, reach: Float): Picture {
         val lw = low.w; val lh = low.h; val n = lw * lh; val w = img.w; val h = img.h
@@ -34,7 +36,8 @@ internal class Fill(private val inpainter: Inpainter) {
                 val a = x0 + (x + .5f) * bw / s; val b = y0 + (y + .5f) * bh / s
                 keep[y * s + x] = if (band[min(lh - 1, b.toInt()) * lw + min(lw - 1, a.toInt())]) 0 else 1
             }
-            val res = Ops.resize(inpainter.fill(small, keep), bw, bh)
+            val t = System.nanoTime(); val made = inpainter.fill(small, keep); modelMs = (System.nanoTime() - t) / 1_000_000
+            val res = Ops.resize(made, bw, bh)
             for (y in 0 until bh) for (x in 0 until bw) { val i = (y0 + y) * lw + x0 + x; if (band[i]) painted[i] = sane(res.px[y * bw + x], base.px[i], vary.v[i] * 255) }
         }
         val paint = Picture(lw, lh, painted); val up = Ops.resize(paint, w, h); val grain = grain(img, known)

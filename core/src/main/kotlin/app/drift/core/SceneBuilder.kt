@@ -36,8 +36,7 @@ class SceneBuilder(private val depthModel: DepthModel, private val inpainter: In
     }
 
     fun build(photo: Picture, onStage: (Stage, Float) -> Unit = { _, _ -> }): Scene {
-        var t0 = System.nanoTime()
-        fun lap(s: String) { val t = System.nanoTime(); log("$s ${(t - t0) / 1_000_000} ms"); t0 = t }
+        t0 = System.nanoTime()
         onStage(Stage.DEPTH, 0f)
         val raw = depthModel.predict(photo); val norm = Depths.normalise(raw)
         lap("depth")
@@ -82,15 +81,18 @@ class SceneBuilder(private val depthModel: DepthModel, private val inpainter: In
 
     /**
      * Screenshots, documents and walls. In a real scene the furthest part has almost no inverse depth compared with the
-     * nearest (measured: 87-100% apart over 16 photos); on flat pictures the two stay close (28-49% over 4).
+     * nearest (measured: 87-100% apart over 16 photos); on flat pictures the two stay closer (28-66% over 4).
      */
     internal fun isFlat(raw: RawDepth): Boolean {
         val inv = if (raw.kind == DepthKind.INVERSE) raw.plane else raw.plane.map { 1f / max(it, 1e-3f) }
         val lo = Ops.percentile(inv.v, .005f); val hi = Ops.percentile(inv.v, .995f)
-        return hi <= 1e-6f || (hi - lo) / hi < .65f
+        log("range ${(hi - lo) / hi}"); return hi <= 1e-6f || (hi - lo) / hi < .76f
     }
 
     private class Peel(val layer: Layer, val image: Picture, val depth: Plane, val jump: Float, val steep: Float, val isFront: BooleanArray)
+
+    private var t0 = 0L
+    private fun lap(s: String) { val t = System.nanoTime(); log("$s ${(t - t0) / 1_000_000} ms"); t0 = t }
 
     private fun peel(img: Picture, d: Plane, reach: Float, round: Int, w: Int, h: Int): Peel? {
         val lw = d.w; val lh = d.h; val n = lw * lh
@@ -123,8 +125,8 @@ class SceneBuilder(private val depthModel: DepthModel, private val inpainter: In
 
         // 3. The outline, redrawn along the photo's own edges. Favour the front slightly.
         val lowImg = Ops.resize(img, lw, lh)
-        val soft = GuidedMask(lowImg, fp, 5, 4e-4f).apply(img)
         val fd = Ops.distance(lw, lh) { isFront[it] }; val bd = Ops.distance(lw, lh) { !isFront[it] }
+        val soft = GuidedMask(lowImg, fp, 5, 4e-4f).apply(img) { bd.v[it] > 6f || fd.v[it] > 12f }
 
         // 4. The hole: the front plus a margin, so no subject colour leaks into the background.
         val margin = max(4f, 5f * lw * lh / (LOW * LOW * .7f))
@@ -139,7 +141,9 @@ class SceneBuilder(private val depthModel: DepthModel, private val inpainter: In
             val b = Ops.blur(f, 3)
             Plane(lw, lh, FloatArray(n) { i -> if (known.v[i] > 0) d.v[i] else { val q = near.v[i]; min(d.v[i], b.v[i]) * q + d.v[i] * (1 - q) } })
         }
-        val filled = Fill(inpainter).paint(img, lowImg, isFront, hole, near, taper, margin, reach)
+        lap("  cut")
+        val fill = Fill(inpainter); val filled = fill.paint(img, lowImg, isFront, hole, near, taper, margin, reach)
+        lap("  fill (model ${fill.modelMs} ms)")
 
         // 5. The front sheet's own smooth depth, carried a little past its outline so soft edges ride with it.
         val inner = Plane(lw, lh, FloatArray(n) { i ->

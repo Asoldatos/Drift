@@ -12,7 +12,11 @@ import java.util.zip.Inflater
  * One sheet of the scene. [rgba] is premultiplied RGBA bytes covering the rectangle x,y,w,h of the canvas.
  * [depth] is a coarse grid (0 far .. 1 near) over the same rectangle, sampled at the grid's corners.
  */
-class Layer(val x: Int, val y: Int, val w: Int, val h: Int, val rgba: ByteBuffer, val depth: Plane) {
+class Layer(val x: Int, val y: Int, val w: Int, val h: Int, rgba: ByteBuffer, val depth: Plane) {
+    var rgba: ByteBuffer = rgba; private set
+    /** Drops the pixels once they are on the graphics chip. */
+    fun release() { rgba = ByteBuffer.allocateDirect(0) }
+
     init { require(rgba.capacity() == w * h * 4) }
     val minDepth = depth.v.min(); val maxDepth = depth.v.max()
 }

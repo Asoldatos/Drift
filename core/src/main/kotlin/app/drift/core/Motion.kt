@@ -100,7 +100,8 @@ object Framing {
         return View(a.panX * (pw - hw), a.panY * (ph - hh), hw, hh)
     }
 
-    fun focus(s: Scene, a: Adjust) = if (a.focus >= 0) a.focus else s.focus
+    fun focus(s: Scene, a: Adjust) = focus2(a, s.focus)
+    fun focus2(a: Adjust, own: Float) = if (a.focus >= 0) a.focus else own
 
     /** Largest eye offset on each axis for this framing. */
     fun limits(s: Scene, a: Adjust, v: View): FloatArray {
