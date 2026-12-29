@@ -64,7 +64,7 @@ Kotlin, Jetpack Compose and OpenGL ES. The photo is split into up to three layer
 ./gradlew :core:test :app:assembleRelease
 ```
 
-You need JDK 21, the Android SDK, and your own `drift.keystore` and `signing.properties`. [CLAUDE.md](CLAUDE.md) explains the design decisions.
+You need JDK 21, the Android SDK, and your own `drift.keystore` and `signing.properties`. [NOTES.md](NOTES.md) explains why things are the way they are.
 
 </details>
 
