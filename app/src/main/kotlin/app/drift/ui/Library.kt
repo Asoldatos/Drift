@@ -57,6 +57,7 @@ fun Library(onPick: () -> Unit, onOpen: (String) -> Unit, onMenu: (SceneInfo) ->
                 }
             }
         }
+        if (scenes.isNotEmpty()) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsTopHeight(WindowInsets.safeDrawing).background(Brush.verticalGradient(listOf(Ink.black.copy(alpha = .85f), Ink.black.copy(alpha = .55f)))))
         Row(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(16.dp).widthIn(max = 520.dp).fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Pill(stringResource(R.string.choose_photo), Modifier.weight(1f), onClick = onPick)
             Round(Glyph.INFO, stringResource(R.string.settings), Modifier.size(56.dp), back = Color(0xE6242428), onClick = onAbout)
@@ -87,17 +88,18 @@ fun Create(m: Making, onCancel: () -> Unit) {
     }
 }
 
+private class Licence(val name: String, val kind: String, val by: String, val file: String)
 private val LICENCES = listOf(
-    Triple("Depth Anything V2 Small", "Apache-2.0", "Lihe Yang and others. ONNX export by Fabio Milentiansen Sim, reduced to 8 bits."), Triple("MI-GAN", "MIT", "Picsart AI Research"),
-    Triple("ONNX Runtime", "MIT", "Microsoft"), Triple("Commissioner", "SIL Open Font License 1.1", "Kostas Bartsokas"),
-    Triple("Kotlin, kotlinx.coroutines", "Apache-2.0", "JetBrains"), Triple("Jetpack Compose, AndroidX, Material 3", "Apache-2.0", "The Android Open Source Project"))
+    Licence("Depth Anything V2 Small", "Apache-2.0", "Lihe Yang and others. ONNX export by Fabio Milentiansen Sim, reduced to 8 bits.", "apache"), Licence("MI-GAN", "MIT", "Picsart AI Research", "migan"),
+    Licence("ONNX Runtime", "MIT", "Microsoft", "ort"), Licence("Commissioner", "SIL Open Font License 1.1", "Kostas Bartsokas", "ofl"),
+    Licence("Kotlin, kotlinx.coroutines", "Apache-2.0", "JetBrains", "apache"), Licence("Jetpack Compose, AndroidX, Material 3", "Apache-2.0", "The Android Open Source Project", "apache"))
 
 @Composable
 fun About(onBack: () -> Unit, onWallpaper: (String) -> Unit) {
     val c = LocalContext.current; val app = c.drift; val scenes by app.store.scenes.collectAsStateWithLifecycle(); val still = remember { mutableStateOf(Offset.Zero) }
     var ids by remember { mutableStateOf(app.screens.shuffleIds) }; var mode by remember { mutableStateOf(app.screens.shuffleMode) }; val tap = rememberTap()
     androidx.activity.compose.BackHandler(onBack = onBack)
-    Column(Modifier.fillMaxSize().background(Ink.black).verticalScroll(rememberScrollState()).safeDrawingPadding().padding(20.dp, 12.dp)) {
+    Column(Modifier.fillMaxSize().background(Ink.black).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(20.dp, 12.dp)) {
         Round(Glyph.BACK, stringResource(R.string.back), onClick = onBack); Spacer(Modifier.height(20.dp))
         Text(stringResource(R.string.shuffle), style = MaterialTheme.typography.headlineSmall); Text(stringResource(R.string.shuffle_text), Modifier.padding(top = 6.dp, bottom = 16.dp), color = Ink.soft)
         if (scenes.size < 2) Text(stringResource(R.string.shuffle_need), color = Ink.soft, style = MaterialTheme.typography.bodyMedium) else {
@@ -111,7 +113,11 @@ fun About(onBack: () -> Unit, onWallpaper: (String) -> Unit) {
         Spacer(Modifier.height(40.dp)); Text(stringResource(R.string.about), style = MaterialTheme.typography.headlineSmall)
         for (t in listOfNotNull(R.string.about_text, R.string.battery_note, R.string.animations_note, if (SceneThread.hasGyro(c)) null else R.string.no_gyro_note, if (app.screens.separate) null else R.string.old_android_note, R.string.brand_note)) Text(stringResource(t), Modifier.padding(top = 10.dp), color = Ink.soft, style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(R.string.licences), Modifier.padding(top = 28.dp), style = MaterialTheme.typography.titleMedium)
-        for ((n, l, by) in LICENCES) Column(Modifier.padding(top = 12.dp)) { Text("$n · $l", style = MaterialTheme.typography.bodyMedium); Text(by, color = Ink.soft, style = MaterialTheme.typography.bodySmall) }
+        var shown by remember { mutableStateOf<Licence?>(null) }
+        for (l in LICENCES) Column(Modifier.fillMaxWidth().clickable { shown = if (shown == l) null else l }.padding(vertical = 8.dp)) {
+            Text("${l.name} · ${l.kind}", style = MaterialTheme.typography.bodyMedium); Text(l.by, color = Ink.soft, style = MaterialTheme.typography.bodySmall)
+            if (shown == l) Text(remember(l) { c.assets.open("licences/${l.file}.txt").bufferedReader().use { it.readText() } }, Modifier.padding(top = 8.dp), color = Ink.soft, style = MaterialTheme.typography.bodySmall)
+        }
         Text("Drift ${BuildConfig.VERSION_NAME}", Modifier.padding(top = 28.dp, bottom = 20.dp), color = Ink.soft, style = MaterialTheme.typography.bodySmall)
     }
 }

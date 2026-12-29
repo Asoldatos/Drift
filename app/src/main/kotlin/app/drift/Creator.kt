@@ -42,10 +42,11 @@ class Creator(private val app: App) {
             val photo = try { read(uri) } catch (e: OutOfMemoryError) { say(Making.Failed(Making.Reason.MEMORY)); return@launch } catch (e: Exception) { Log.w("Drift", "read", e); say(Making.Failed(Making.Reason.UNREADABLE)); return@launch }
             say(Making.Working(photo, Stage.DEPTH, .04f))
             try {
+                val quick = BuildConfig.DEPTH_AREA < 100_000 // test builds for slow emulators
                 val pic = Picture(photo.width, photo.height); photo.getPixels(pic.px, 0, photo.width, 0, 0, photo.width, photo.height)
                 val threads = Runtime.getRuntime().availableProcessors().let { if (it >= 8) 4 else max(1, it - 1) }
                 MiGan(model("migan.onnx"), threads).use { fill ->
-                    val scene = SceneBuilder(DepthAnythingV2(model("dav2s_int8.onnx"), threads, BuildConfig.DEPTH_AREA), fill) { Log.i("Drift", it) }.build(pic) { s, p -> say(Making.Working(photo, s, max(.04f, p))) }
+                    val scene = SceneBuilder(DepthAnythingV2(model("dav2s_int8.onnx"), threads, BuildConfig.DEPTH_AREA), if (quick) SMOOTH else fill) { Log.i("Drift", it) }.build(pic) { s, p -> say(Making.Working(photo, s, max(.04f, p))) }
                     if (me != run) return@launch
                     val id = app.store.add(scene, photo, ""); val ms = (System.nanoTime() - t) / 1_000_000; Log.i("Drift", "created in $ms ms")
                     say(Making.Done(id, scene.flat, ms))
@@ -70,5 +71,8 @@ class Creator(private val app: App) {
         c.drawBitmap(b, null, android.graphics.Rect(0, 0, o.width, o.height), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)); return o
     }
 
-    private companion object { const val AREA = 3_200_000.0; const val LONG = 3600.0; const val SMALL = 800f }
+    private companion object {
+        val SMOOTH = Inpainter { p, keep -> val k = Plane(p.w, p.h, FloatArray(keep.size) { keep[it].toFloat() }); val c = Ops.pullPush(listOf(16, 8, 0).map { Ops.channel(p, it) }, k)
+            Picture(p.w, p.h, IntArray(p.px.size) { Ops.pack(255f, c[0].v[it] * 255, c[1].v[it] * 255, c[2].v[it] * 255) }) }
+        const val AREA = 3_200_000.0; const val LONG = 3600.0; const val SMALL = 800f }
 }

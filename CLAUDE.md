@@ -36,3 +36,5 @@
 ## Known problems
 - Never measured on a real phone: frame rate, battery use, creation time, tilt feel, lock screen on Nothing OS.
 - Very loose hair can leave faint ghosts at the far end of the tilt. Busy group photos are held to a small movement so nothing stretches.
+- Android drops a live wallpaper when its app is force-stopped (checked on Android 16). Restart of the Android system, updates and a killed process are fine.
+- Builds with a tiny `depthArea` also use a simple smooth fill instead of MI-GAN (`Creator.kt`), because MI-GAN never finished in software emulation. So MI-GAN and the full-size depth model have run on the desktop with the same code and model files, but not yet to the end on Android.
