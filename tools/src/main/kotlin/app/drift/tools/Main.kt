@@ -50,8 +50,19 @@ private fun phone(s: Scene, photo: Picture, file: File, dir: File) {
     p["depths"] = s.layers.joinToString(",") { l -> "${l.depth.v.sorted()[l.depth.v.size / 2]}" }; p["focusDepth"] = "${s.focus}"; p["shift"] = "${s.maxShift}"; File(dir, "meta").writer().use { p.store(it, null) }
 }
 
+/** usage: tools loop <out dir> <scene file>...   Writes the frames of one slow, seamless movement (used for the pictures in docs/). */
+private fun loop(out: File, files: List<String>) {
+    val gl = DesktopGl(); val r = Renderer(gl); r.init(); val n = 96; val w = 480; val h = 1040
+    for (f in files.map { File(it) }) {
+        val dir = File(out, "loop/${f.nameWithoutExtension}").apply { mkdirs() }; val s = SceneFile.load(f); r.load(s); val a = Framing.suggest(s, w / h.toFloat())
+        gl.target(w, h)
+        for (i in 0 until n) { val t = 2 * Math.PI * i / n; r.draw(a, Math.sin(t).toFloat(), .5f * Math.sin(2 * t).toFloat(), w, h); write(image(gl.read()), File(dir, "%02d.png".format(i))) }
+    }
+}
+
 /** usage: tools <models dir> <out dir> <photo>...   Renders each scene at the centre and the four extremes. */
 fun main(args: Array<String>) {
+    if (args[0] == "loop") return loop(File(args[1]), args.drop(2))
     val models = File(args[0]); val out = File(args[1]).apply { mkdirs() }
     val gl = DesktopGl(); val r = Renderer(gl); r.init()
     val depth = DepthAnythingV2(direct(File(models, "dav2s_int8.onnx")), 4); val fill = MiGan(direct(File(models, "migan.onnx")), 4)

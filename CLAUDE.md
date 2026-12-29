@@ -4,7 +4,7 @@
 
 ## Layout
 - `core/`  plain Kotlin, no Android: scene building, file format, tilt maths, renderer (via the small `Gl` interface). All tests are here.
-- `tools/` desktop debug tool. `./debug.sh photos/x.jpg` runs the same builder and renderer in software OpenGL and writes images to `debug-out/`. `SHIFT=0.07 ./debug.sh ...` exaggerates the movement.
+- `tools/` desktop debug tool (`tools loop <out> <scene>...` renders the movement frames for `docs/`). `./debug.sh photos/x.jpg` runs the same builder and renderer in software OpenGL and writes images to `debug-out/`. `SHIFT=0.07 ./debug.sh ...` exaggerates the movement.
 - `app/`   the Android app: Compose UI, wallpaper service, export.
 
 ## Decisions
