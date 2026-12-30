@@ -7,6 +7,10 @@
 </p>
 
 <p align="center">
+  <a href="https://drift-wallpaper.vercel.app"><b>Try it in your browser</b></a>
+</p>
+
+<p align="center">
   Android 10 or newer &nbsp;·&nbsp; English and Greek &nbsp;·&nbsp; No ads, no account, no internet permission
 </p>
 
@@ -59,6 +63,7 @@ Kotlin, Jetpack Compose and OpenGL ES. The photo is split into up to three layer
 | `core/` | Scene building, file format, tilt maths and renderer in plain Kotlin, with the tests |
 | `app/` | The Android app, wallpaper service and export |
 | `tools/` | A desktop tool that renders scenes without a phone |
+| `site/` | The website, plain HTML and JavaScript with the same renderer in WebGL |
 
 ```
 ./gradlew :core:test :app:assembleRelease

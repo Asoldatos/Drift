@@ -79,3 +79,12 @@ With `PHONE=1`, the desktop tool also writes finished scenes to `debug-out/phone
 - Measure frame rate, battery use and creation time on real phones.
 - Very loose hair can leave faint ghosts at full tilt.
 - Busy group photos are held to a small movement so nobody gets stretched. It's safe, but could be bolder.
+
+## The website
+
+`site/` is plain HTML, CSS and JavaScript. There is no build step: Vercel serves the folder as it is and updates on every push to `main`.
+
+- `drift.js` is the app's renderer and tilt tracker rewritten for WebGL. If the maths in `core/` changes, change it there too.
+- `main.js` runs the page. Only what's on screen gets drawn.
+- `export.py` turns finished scenes into the small files in `site/scenes/`. The steps are at the top of the file.
+- The download buttons point straight at the 1.0 APK, so update both links in `index.html` with each release.

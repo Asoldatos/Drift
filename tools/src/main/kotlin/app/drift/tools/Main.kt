@@ -63,6 +63,7 @@ private fun loop(out: File, files: List<String>) {
 /** usage: tools <models dir> <out dir> <photo>...   Renders each scene at the centre and the four extremes. */
 fun main(args: Array<String>) {
     if (args[0] == "loop") return loop(File(args[1]), args.drop(2))
+    if (args[0] == "web") return web(File(args[1]), args.drop(2))
     val models = File(args[0]); val out = File(args[1]).apply { mkdirs() }
     val gl = DesktopGl(); val r = Renderer(gl); r.init()
     val depth = DepthAnythingV2(direct(File(models, "dav2s_int8.onnx")), 4); val fill = MiGan(direct(File(models, "migan.onnx")), 4)
@@ -95,4 +96,15 @@ fun main(args: Array<String>) {
         write(sheet, File(out, "${name}_sheet.jpg"))
     }
     fill.close()
+}
+
+/** usage: tools web <out dir> <scene file>...   Unpacks scenes for the website: site/export.py turns the result into small files. */
+private fun web(out: File, scenes: List<String>) {
+    for (path in scenes) {
+        val f = File(path); val s = SceneFile.load(f); val dir = File(out, f.nameWithoutExtension).apply { mkdirs() }
+        fun grid(p: Plane) = """{"w":${p.w},"h":${p.h},"v":[${p.v.joinToString(",") { (it * 65535).toInt().toString() }}]}"""
+        s.layers.forEachIndexed { i, l -> val b = ByteArray(l.w * l.h * 4); l.rgba.duplicate().apply { position(0) }.get(b); File(dir, "$i.rgba").writeBytes(b) }
+        File(dir, "scene.json").writeText("""{"w":${s.w},"h":${s.h},"pad":${s.pad},"focus":${s.focus},"maxShift":${s.maxShift},"average":${s.average and 0xFFFFFF},"depth":${grid(s.depthMap)},"layers":[""" +
+            s.layers.joinToString(",") { """{"x":${it.x},"y":${it.y},"w":${it.w},"h":${it.h},"depth":${grid(it.depth)}}""" } + "]}")
+    }
 }

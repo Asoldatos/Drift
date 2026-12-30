@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Drift: photos you can look into</title>
+<meta name="description" content="Drift turns a photo into a 3D scene that moves when you tilt your phone. A free live wallpaper app for Android that works entirely offline.">
+<meta name="theme-color" content="#0b0b0d">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Drift: photos you can look into">
+<meta property="og:description" content="Turn a photo into a 3D live wallpaper that moves when you tilt your phone. Free, for Android.">
+<meta property="og:image" content="https://drift-wallpaper.vercel.app/og.jpg">
+<meta property="og:url" content="https://drift-wallpaper.vercel.app/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://drift-wallpaper.vercel.app/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/commissioner.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<a class="skip" href="#get">Skip to download</a>
+
+<header class="hero" id="hero">
+  <img class="still" src="scenes/beach-still.webp" alt="A brown and white dog smiling on a beach" fetchpriority="high">
+  <canvas class="scene" aria-hidden="true"></canvas>
+  <nav>
+    <span class="mark">Drift</span>
+    <button class="tilt" hidden>Turn on tilt</button>
+    <a href="https://github.com/Asoldatos/Drift">GitHub</a>
+  </nav>
+  <div class="pitch">
+    <h1>Photos you can look into</h1>
+    <p>Drift turns any photo into a 3D scene that moves when you tilt your phone. Make it your wallpaper.</p>
+    <a class="button" href="https://github.com/Asoldatos/Drift/releases/download/v1.0/Drift-1.0.apk">Download for Android</a>
+    <small>Free. Android 10 or newer, 122 MB.</small>
+  </div>
+</header>
+
+<main>
+<section class="how" id="how" aria-labelledby="how-title">
+  <div class="pin">
+    <canvas class="scene" role="img" aria-label="A photo of a pug being split into layers and put back together"></canvas>
+    <div class="steps">
+      <h2 id="how-title">From flat to deep</h2>
+      <ol>
+        <li><h3>Pick a photo</h3><p>Any photo you already have. A person, a pet, a view.</p></li>
+        <li><h3>Drift reads the depth</h3><p>AI inside the app works out what’s near and what’s far.</p></li>
+        <li><h3>The photo comes apart</h3><p>The subject lifts off its background and leaves a hole behind.</p></li>
+        <li><h3>The gaps get painted in</h3><p>Drift imagines what was hidden behind the edges, so you never see a hole.</p></li>
+        <li><h3>Now it moves</h3><p>Tilt, and you look around the subject. Stop, and it’s your photo again.</p></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="try" id="try" aria-labelledby="try-title">
+  <div class="words">
+    <h2 id="try-title">Go on, play with it</h2>
+    <p class="lead"><span class="for-mouse">Move your mouse over the phone.</span><span class="for-touch">Drag across the phone, or tilt your own.</span> These are real Drift scenes, drawn live.</p>
+    <fieldset class="photos">
+      <legend>Photo</legend>
+      <label><input type="radio" name="photo" value="pug" checked><img src="scenes/pug-thumb.webp" alt="Pug" width="80" height="80" loading="lazy"></label>
+      <label><input type="radio" name="photo" value="cat"><img src="scenes/cat-thumb.webp" alt="Cat" width="80" height="80" loading="lazy"></label>
+      <label><input type="radio" name="photo" value="valley"><img src="scenes/valley-thumb.webp" alt="Valley" width="80" height="80" loading="lazy"></label>
+      <label><input type="radio" name="photo" value="city"><img src="scenes/city-thumb.webp" alt="City" width="80" height="80" loading="lazy"></label>
+    </fieldset>
+    <div class="controls">
+      <label class="row"><span>Depth</span><input type="range" id="depth" min="0" max="1.5" step=".01" value="1"></label>
+      <label class="row"><span>Clock behind the subject</span><input type="checkbox" role="switch" id="clock" checked></label>
+      <label class="row"><span>Move by itself</span><input type="checkbox" role="switch" id="auto" checked></label>
+    </div>
+  </div>
+  <div class="phone-space">
+    <div class="phone" id="phone"><div class="glass"><canvas class="scene" role="img" aria-label="A phone showing the chosen photo as a moving wallpaper"></canvas></div></div>
+  </div>
+</section>
+
+<section class="private" aria-labelledby="private-title">
+  <h2 id="private-title">Your photos never leave your phone.</h2>
+  <p>Drift doesn’t ask Android for internet permission, so it can’t upload anything. No account, no ads, no analytics. It even works in airplane mode.</p>
+</section>
+
+<section class="more" aria-labelledby="more-title">
+  <h2 id="more-title">Made to live on your screen</h2>
+  <dl>
+    <div><dt>Home, lock or both</dt><dd>Use a scene as your live wallpaper. A few phone brands don’t allow them on the lock screen.</dd></div>
+    <div><dt>Shuffle</dt><dd>A new scene on every unlock, every hour or every day.</dd></div>
+    <div><dt>Your framing</dt><dd>Zoom, move, and tap the part of the photo that should stay still.</dd></div>
+    <div><dt>Share it</dt><dd>Save a looping video, or a left and right image pair.</dd></div>
+    <div><dt>Rests when you do</dt><dd>Nothing is drawn while the wallpaper is hidden, and it pauses in battery saver.</dd></div>
+  </dl>
+</section>
+</main>
+
+<section class="get" id="get" aria-labelledby="get-title">
+  <div class="sky" aria-hidden="true">
+    <i class="sun"></i>
+    <svg class="h1" viewBox="0 0 1440 500" preserveAspectRatio="none"><path fill="#8d7f97" d="M0 120C160 40 300 60 450 130S760 60 930 90s290 170 510 60V500H0Z"/></svg>
+    <svg class="h2" viewBox="0 0 1440 500" preserveAspectRatio="none"><path fill="#575472" d="M0 130C200 60 330 190 560 180S880 40 1080 90s240 100 360 60V500H0Z"/></svg>
+    <svg class="h3" viewBox="0 0 1440 500" preserveAspectRatio="none"><path fill="#2b2f45" d="M0 90c220 0 360 150 600 130S960 60 1150 70s210 60 290 90V500H0Z"/></svg>
+    <svg class="h4" viewBox="0 0 1440 500" preserveAspectRatio="none"><path fill="#0b0b0d" d="M0 170C260 90 420 110 690 180s470 60 750-70V500H0Z"/></svg>
+  </div>
+  <div class="ticket">
+    <div>
+      <h2 id="get-title">Get Drift</h2>
+      <ol>
+        <li>Download the app on your phone and open the file.</li>
+        <li>Allow the install. Android asks because Drift isn’t on the Play Store.</li>
+        <li>Choose a photo and set it as your wallpaper.</li>
+      </ol>
+      <a class="button" href="https://github.com/Asoldatos/Drift/releases/download/v1.0/Drift-1.0.apk">Download for Android</a>
+      <small>Stuck? The <a href="https://github.com/Asoldatos/Drift/blob/main/INSTALL.md">install guide</a> has the details.</small>
+    </div>
+    <figure><img src="qr.svg" alt="QR code that opens the Drift download page" width="180" height="180" loading="lazy"><figcaption>On a computer? Scan with your phone.</figcaption></figure>
+  </div>
+  <footer>
+    <p>Version 1.0, and still young. If a photo comes out wrong, <a href="https://github.com/Asoldatos/Drift/issues">tell me about it</a>.</p>
+    <p>Made by <a href="https://github.com/Asoldatos">Asoldatos</a>. Photos from <a href="https://unsplash.com">Unsplash</a>. <a href="https://github.com/Asoldatos/Drift">Source code</a>.</p>
+  </footer>
+</section>
+</body>
+</html>
